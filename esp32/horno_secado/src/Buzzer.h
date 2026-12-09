@@ -47,6 +47,7 @@ public:
   void patron(PatronBuzzer nuevo);
   void actualizar(unsigned long ahora);
   void pitidoPrueba();  // bloqueante, solo para setup()
+  void confirmar(unsigned long ms);  // pitido breve sobre el patrón (botón)
 
   bool sonando() const { return _sonando; }
 
@@ -55,4 +56,5 @@ private:
   PatronBuzzer  _patron  = PatronBuzzer::SILENCIO;
   unsigned long _inicio  = 0;
   bool          _sonando = false;
+  unsigned long _confirmarHasta = 0;
 };

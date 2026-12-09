@@ -16,6 +16,7 @@ horno_secado/
     ├── SensorGas.h/.cpp        MQ-2: precalentamiento y umbral
     ├── Buzzer.h/.cpp           Patrones de alarma sin bloquear
     ├── Actuadores.h/.cpp       Ventilador y calefactor
+    ├── Boton.h/.cpp            Pulsador: corto y largo, con antirrebote
     └── Pantalla.h/.cpp         LCD 20x4 I2C
 ```
 
@@ -47,6 +48,7 @@ compila automáticamente los módulos de `src/`.
 | Buzzer            | GPIO 32   | Buzzer activo                                |
 | Ventilador 12 V   | GPIO 25   | MOSFET de nivel lógico, diodo en paralelo    |
 | Calefactor        | GPIO 33   | Módulo relé activo en LOW                    |
+| Botón             | GPIO 13   | Pulsador a GND, usa la pull-up interna       |
 
 > El GPIO 26 es ADC2 y deja de leer si se activa el WiFi del ESP32. La
 > comunicación con la Raspberry Pi debe ser por Serial/USB, o mover el MQ-2 a
@@ -98,6 +100,21 @@ La primera condición verdadera decide el estado:
   relé activo en LOW; el pin queda en HIGH desde el arranque para que el relé
   no se active mientras el ESP32 inicia. Con `CALEFACTOR_INSTALADO = false`
   en `config.h` queda siempre apagado.
+
+## Botón
+
+| Pulsación      | Acción                                                        |
+|----------------|---------------------------------------------------------------|
+| Corta          | Siguiente modo de secado: 5 → 15 → 30 → 45 → 60 → 5 min       |
+| Corta (alarma) | Silencia el buzzer; no cambia el modo                         |
+| Larga (2 s)    | Reinicia el ciclo de secado desde cero (con objeto dentro)    |
+
+- Silenciar solo apaga el buzzer: las salidas siguen la regla de seguridad y la
+  pantalla muestra `Alarma silenciada`. Si el estado cambia, vuelve a sonar.
+- Cada acción se confirma con un pitido breve y se registra con `[BOTON]` en
+  el monitor serial.
+- Desde un tiempo personalizado, la pulsación corta pasa al siguiente modo fijo.
+- Tiempos en `config.h`: `BOTON_ANTIRREBOTE_MS` y `BOTON_LARGO_MS`.
 
 ## Pantalla
 

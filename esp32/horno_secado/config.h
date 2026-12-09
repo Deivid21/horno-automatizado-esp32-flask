@@ -40,6 +40,7 @@ constexpr uint8_t PIN_SCL        = 23;  // LCD I2C SCL
 constexpr uint8_t PIN_BUZZER     = 32;  // Buzzer activo
 constexpr uint8_t PIN_VENTILADOR = 25;  // Gate del MOSFET del ventilador 12 V
 constexpr uint8_t PIN_CALEFACTOR = 33;  // Relé del calefactor (activo en LOW)
+constexpr uint8_t PIN_BOTON      = 13;  // Pulsador a GND (pull-up interna)
 
 // ============================================================
 // Control de temperatura (DHT22)
@@ -89,6 +90,14 @@ constexpr uint8_t PRESENCIA_LECTURAS     = 3;      // lecturas iguales seguidas 
 // Si la cámara vacía no devuelve eco (pared inclinada o que absorbe el sonido), pon false.
 constexpr bool    PRESENCIA_DETECTAR_FALLA = true;
 constexpr uint8_t PRESENCIA_LECTURAS_FALLA = 10;
+
+// ============================================================
+// Botón
+// ============================================================
+// Corto: siguiente modo de secado, o silencia la alarma que está sonando
+// Largo: reinicia el ciclo de secado desde cero
+constexpr unsigned long BOTON_ANTIRREBOTE_MS = 40;
+constexpr unsigned long BOTON_LARGO_MS       = 2000;
 
 // ============================================================
 // Fallas y pantalla

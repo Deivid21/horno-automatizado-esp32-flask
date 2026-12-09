@@ -37,6 +37,7 @@ struct DatosPantalla {
   long        restanteSeg;  // -1 = no mostrar cuenta regresiva
   bool        ventilador;
   bool        calefactor;
+  bool        silenciado;   // alarma silenciada con el botón
 };
 
 class Pantalla {

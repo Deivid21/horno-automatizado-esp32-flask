@@ -38,6 +38,11 @@
  * Las emergencias se rearman solas cuando los valores vuelven a lo normal.
  * Durante una emergencia o falla el tiempo de secado queda en pausa.
  *
+ * Botón (GPIO 13):
+ *   corto   siguiente modo de secado; si suena una alarma, la silencia
+ *           (el sistema sigue protegido y vuelve a sonar si cambia el estado)
+ *   largo   2 s: reinicia el ciclo de secado desde cero
+ *
  * Comandos por monitor serial (115200 baudios, con salto de línea):
  *   5 | 15 | 30 | 45 | 60   modos de secado (minutos)
  *   1 a 180                  tiempo personalizado (minutos)
@@ -51,6 +56,7 @@
 #include "src/Buzzer.h"
 #include "src/Actuadores.h"
 #include "src/Pantalla.h"
+#include "src/Boton.h"
 
 // ============================================================
 // Módulos
@@ -62,6 +68,7 @@ SensorGas       gas(PIN_MQ2);
 Buzzer          buzzer(PIN_BUZZER);
 Actuadores      actuadores(PIN_VENTILADOR, PIN_CALEFACTOR);
 Pantalla        pantalla(LCD_DIRECCION);
+Boton           boton(PIN_BOTON);
 
 // ============================================================
 // Estado del horno
@@ -85,6 +92,7 @@ unsigned long ultimoLoop     = 0;
 unsigned long ultimaPantalla = 0;
 unsigned long ultimoReporte  = 0;
 unsigned long ultimosLimites = 0;
+bool          alarmaSilenciada = false;  // con el botón; se anula al cambiar de estado
 
 const char* nombreEstado(Estado e) {
   switch (e) {
@@ -104,6 +112,11 @@ const char* nombreEstado(Estado e) {
 bool esEmergencia(Estado e) {
   return e == Estado::ALERTA_GAS || e == Estado::SOBRETEMPERATURA ||
          e == Estado::FALLA_SEGURIDAD || e == Estado::FALLA_GAS;
+}
+
+// Estados con un patrón de buzzer que se repite
+bool tieneAlarma(Estado e) {
+  return esEmergencia(e) || e == Estado::FALLA_DHT22 || e == Estado::FALLA_HC_SR04;
 }
 
 unsigned long duracionCicloMs() {
@@ -131,61 +144,66 @@ Estado evaluarEstado() {
 }
 
 void aplicarSalidas() {
+  PatronBuzzer sonido = PatronBuzzer::SILENCIO;
+
   switch (estado) {
     case Estado::ALERTA_GAS:
       actuadores.calefactor(false);
       actuadores.ventilador(VENTILADOR_EN_EMERGENCIA);
-      buzzer.patron(PatronBuzzer::CONTINUO);
+      sonido = PatronBuzzer::CONTINUO;
       break;
 
     case Estado::SOBRETEMPERATURA:
       actuadores.calefactor(false);
       actuadores.ventilador(VENTILADOR_EN_EMERGENCIA);
-      buzzer.patron(PatronBuzzer::RAPIDO);
+      sonido = PatronBuzzer::RAPIDO;
       break;
 
     case Estado::FALLA_SEGURIDAD:
       actuadores.calefactor(false);
       actuadores.ventilador(VENTILADOR_EN_EMERGENCIA);
-      buzzer.patron(PatronBuzzer::DOBLE);
+      sonido = PatronBuzzer::DOBLE;
       break;
 
     case Estado::FALLA_GAS:  // sin vigilancia de gas no es seguro operar
       actuadores.calefactor(false);
       actuadores.ventilador(VENTILADOR_EN_EMERGENCIA);
-      buzzer.patron(PatronBuzzer::TRIPLE);
+      sonido = PatronBuzzer::TRIPLE;
       break;
 
     case Estado::FALLA_DHT22:  // sin dato de control no se calienta
       actuadores.calefactor(false);
       actuadores.ventilador(true);
-      buzzer.patron(PatronBuzzer::LENTO);
+      sonido = PatronBuzzer::LENTO;
       break;
 
     case Estado::FALLA_HC_SR04:  // sin saber si hay objeto no se calienta
       actuadores.calefactor(false);
       actuadores.ventilador(true);
-      buzzer.patron(PatronBuzzer::LARGO);
+      sonido = PatronBuzzer::LARGO;
       break;
 
     case Estado::STAND_BY:
       actuadores.calefactor(false);
       actuadores.ventilador(true);
-      buzzer.patron(PatronBuzzer::SILENCIO);
+      sonido = PatronBuzzer::SILENCIO;
       break;
 
     case Estado::SECADO_COMPLETO:
       actuadores.calefactor(false);
       actuadores.ventilador(true);
-      buzzer.patron(PatronBuzzer::TRES_PITIDOS);
+      sonido = PatronBuzzer::TRES_PITIDOS;
       break;
 
     case Estado::SECANDO:
       actuadores.regularTemperatura(dht22.temperatura());
       actuadores.ventilador(true);
-      buzzer.patron(PatronBuzzer::PITIDO_CORTO);
+      sonido = PatronBuzzer::PITIDO_CORTO;
       break;
   }
+
+  // Silenciar solo apaga el buzzer: las salidas siguen la regla de seguridad
+  buzzer.patron(alarmaSilenciada ? PatronBuzzer::SILENCIO : sonido);
 }
 
 // ============================================================
@@ -250,6 +268,43 @@ void leerComandos() {
       buffer += c;
     }
   }
+}
+
+// ============================================================
+// Botón
+// ============================================================
+uint8_t siguienteModo(uint8_t actual) {
+  for (uint8_t i = 0; i < CANTIDAD_MODOS; i++) {
+    if (MODOS_MINUTOS[i] > actual) return MODOS_MINUTOS[i];
+  }
+  return MODOS_MINUTOS[0];  // después del último vuelve al primero
+}
+
+void atenderBoton(EventoBoton evento) {
+  if (evento == EventoBoton::NINGUNO) return;
+
+  if (evento == EventoBoton::CORTO) {
+    if (tieneAlarma(estado)) {
+      // Durante una alarma el botón solo la silencia; no cambia el modo
+      if (!alarmaSilenciada) {
+        alarmaSilenciada = true;
+        Serial.printf("[BOTON]   Alarma silenciada (%s sigue activo)\n", nombreEstado(estado));
+      }
+    } else {
+      modoMinutos = siguienteModo(modoMinutos);
+      buzzer.confirmar(60);
+      Serial.printf("[BOTON]   Modo de secado: %u min\n", modoMinutos);
+    }
+  } else {  // LARGO
+    if (presencia.hayObjeto()) {
+      transcurridoMs = 0;
+      buzzer.confirmar(300);
+      Serial.println("[BOTON]   Ciclo de secado reiniciado");
+    } else {
+      Serial.println("[BOTON]   Sin objeto en la cámara: no hay ciclo que reiniciar");
+    }
+  }
+  ultimaPantalla = 0;  // refresca la pantalla en esta misma vuelta
 }
 
 void registrarCambio(Estado anterior, Estado nuevo) {
@@ -332,6 +387,7 @@ void actualizarPantalla() {
   d.restanteSeg = (estado == Estado::SECANDO) ? restanteSeg() : -1;
   d.ventilador  = actuadores.ventiladorEncendido();
   d.calefactor  = actuadores.calefactorEncendido();
+  d.silenciado  = alarmaSilenciada;
   pantalla.mostrar(d);
 }
 
@@ -348,6 +404,7 @@ void setup() {
   presencia.iniciar();
   gas.iniciar();
   pantalla.iniciar(PIN_SDA, PIN_SCL);
+  boton.iniciar();
 
   Serial.println();
   Serial.println("Horno de Secado para Endoscopios - ESP32");
@@ -380,7 +437,10 @@ void loop() {
   if (nuevo != estado) {
     registrarCambio(estado, nuevo);
     estado = nuevo;
+    alarmaSilenciada = false;  // un estado nuevo vuelve a sonar
   }
+
+  atenderBoton(boton.actualizar(ahora));
 
   aplicarSalidas();
   buzzer.actualizar(ahora);

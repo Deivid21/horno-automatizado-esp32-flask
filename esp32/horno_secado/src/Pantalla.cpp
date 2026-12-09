@@ -60,8 +60,11 @@ void Pantalla::mostrar(const DatosPantalla& d) {
     snprintf(buf, sizeof(buf), "DHT22: sin datos");
   linea(0, buf);
 
-  // Fila 1: modo de secado
-  snprintf(buf, sizeof(buf), "Modo: %u min", d.modoMinutos);
+  // Fila 1: modo de secado (o aviso de alarma silenciada)
+  if (d.silenciado)
+    snprintf(buf, sizeof(buf), "Alarma silenciada");
+  else
+    snprintf(buf, sizeof(buf), "Modo: %u min", d.modoMinutos);
   linea(1, buf);
 
   // Fila 2: estado y cuenta regresiva

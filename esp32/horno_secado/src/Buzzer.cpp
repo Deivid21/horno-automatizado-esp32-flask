@@ -50,8 +50,14 @@ void Buzzer::actualizar(unsigned long ahora) {
     case PatronBuzzer::CONTINUO:     on = true;                                    break;
   }
 
+  if ((long)(_confirmarHasta - ahora) > 0) on = true;  // confirmación del botón
+
   _sonando = on;
   digitalWrite(_pin, on ? HIGH : LOW);
+}
+
+void Buzzer::confirmar(unsigned long ms) {
+  _confirmarHasta = millis() + ms;
 }
 
 void Buzzer::pitidoPrueba() {
