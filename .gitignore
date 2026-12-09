@@ -1,6 +1,7 @@
 # Arduino / PlatformIO
 build/
 .pio/
+.theia/
 *.bin
 *.elf
 
