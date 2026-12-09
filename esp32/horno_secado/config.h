@@ -39,7 +39,7 @@ constexpr uint8_t PIN_SDA        = 22;  // LCD I2C SDA
 constexpr uint8_t PIN_SCL        = 23;  // LCD I2C SCL
 constexpr uint8_t PIN_BUZZER     = 32;  // Buzzer activo
 constexpr uint8_t PIN_VENTILADOR = 25;  // Gate del MOSFET del ventilador 12 V
-constexpr uint8_t PIN_CALEFACTOR = 33;  // Reservado: resistencia (optoacoplador + transistor)
+constexpr uint8_t PIN_CALEFACTOR = 33;  // Relé del calefactor (activo en LOW)
 
 // ============================================================
 // Control de temperatura (DHT22)
@@ -47,8 +47,8 @@ constexpr uint8_t PIN_CALEFACTOR = 33;  // Reservado: resistencia (optoacoplador
 constexpr float TEMP_OBJETIVO   = 30.0f;  // °C, temperatura ideal de secado
 constexpr float TEMP_HISTERESIS = 1.0f;   // °C, el calefactor enciende bajo (objetivo - histéresis)
 
-// La resistencia aún no está conectada; mientras sea false su pin queda siempre en LOW
-constexpr bool CALEFACTOR_INSTALADO = false;
+// Relé del calefactor conectado; false lo deja siempre apagado
+constexpr bool CALEFACTOR_INSTALADO = true;
 
 // En una emergencia el sistema se apaga; true = el ventilador sigue encendido
 constexpr bool VENTILADOR_EN_EMERGENCIA = false;

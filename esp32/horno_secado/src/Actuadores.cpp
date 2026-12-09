@@ -25,6 +25,7 @@ Actuadores::Actuadores(uint8_t pinVentilador, uint8_t pinCalefactor)
 
 void Actuadores::iniciar() {
   pinMode(_pinVentilador, OUTPUT);
+  digitalWrite(_pinCalefactor, HIGH);  // relé apagado desde el arranque
   pinMode(_pinCalefactor, OUTPUT);
   apagarTodo();
 }
@@ -36,7 +37,7 @@ void Actuadores::ventilador(bool encender) {
 
 void Actuadores::calefactor(bool encender) {
   _calefactor = encender && CALEFACTOR_INSTALADO;
-  digitalWrite(_pinCalefactor, _calefactor ? HIGH : LOW);
+  digitalWrite(_pinCalefactor, _calefactor ? LOW : HIGH);  // relé activo en LOW
 }
 
 // Enciende bajo (objetivo - histéresis) y apaga al llegar al objetivo
