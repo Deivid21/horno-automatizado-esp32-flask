@@ -38,15 +38,15 @@ compila automáticamente los módulos de `src/`.
 | Componente        | Pin ESP32 | Notas                                        |
 |-------------------|-----------|----------------------------------------------|
 | DHT22 DATA        | GPIO 27   | Pull-up 10k si el módulo no la trae          |
-| DS18B20 DATA      | GPIO 13   | Pull-up **4.7k** a 3.3 V, alimentar a 3.3 V  |
+| DS18B20 DATA      | GPIO 15   | Pull-up **4.7k** a 3.3 V, alimentar a 3.3 V  |
 | MQ-2 A0           | GPIO 26   | **Divisor de voltaje** 5 V → 3.3 V           |
 | HC-SR04 TRIG      | GPIO 14   |                                              |
 | HC-SR04 ECHO      | GPIO 34   | **Divisor de voltaje** 5 V → 3.3 V           |
-| LCD SDA           | GPIO 21   | Dirección I2C 0x27 (o 0x3F)                  |
-| LCD SCL           | GPIO 22   |                                              |
+| LCD SDA           | GPIO 22   | Dirección I2C 0x27 (o 0x3F)                  |
+| LCD SCL           | GPIO 23   |                                              |
 | Buzzer            | GPIO 32   | Buzzer activo                                |
 | Ventilador 12 V   | GPIO 25   | MOSFET de nivel lógico, diodo en paralelo    |
-| Calefactor        | GPIO 33   | Reservado: optoacoplador + transistor        |
+| Calefactor        | GPIO 33   | Módulo relé activo en LOW                    |
 
 > El GPIO 26 es ADC2 y deja de leer si se activa el WiFi del ESP32. La
 > comunicación con la Raspberry Pi debe ser por Serial/USB, o mover el MQ-2 a
@@ -94,8 +94,10 @@ La primera condición verdadera decide el estado:
 - **Reinicio:** al retirar el objeto de la cámara el ciclo vuelve a cero.
 - **Ventilador:** siempre encendido salvo en emergencias
   (`VENTILADOR_EN_EMERGENCIA` en `config.h`).
-- **Calefactor:** control on/off a 30 °C con histéresis de 1 °C. Desactivado
-  hasta conectar la resistencia (`CALEFACTOR_INSTALADO` en `config.h`).
+- **Calefactor:** control on/off a 30 °C con histéresis de 1 °C mediante un
+  relé activo en LOW; el pin queda en HIGH desde el arranque para que el relé
+  no se active mientras el ESP32 inicia. Con `CALEFACTOR_INSTALADO = false`
+  en `config.h` queda siempre apagado.
 
 ## Pantalla
 
@@ -103,7 +105,7 @@ La primera condición verdadera decide el estado:
 T: 30.1C  H: 45.2%
 Modo: 30 min
 SECANDO 12:34
-Vent:ON   Calef:N/C
+Vent:ON   Calef:OFF
 ```
 
 ## Monitor serial
@@ -117,7 +119,7 @@ Vent:ON   Calef:N/C
 [HC-SR04] Dist: 6.3 cm | Rango: 10 cm | Objeto dentro
 [MQ-2]    ADC: 850 | Umbral: 1000 | OK
 [SISTEMA] Estado: SECANDO | Modo: 30 min | Restante: 12:34
-[SALIDAS] Ventilador: ON | Calefactor: no instalado
+[SALIDAS] Ventilador: ON | Calefactor: OFF
 ```
 
 Los cambios de estado se registran con `[EVENTO]`.
@@ -128,7 +130,7 @@ Raspberry Pi. Las líneas que no empiezan con `{` son solo para lectura humana:
 ```json
 {"temp":30.1,"hum":45.2,"temp_ds":30.6,"dist":6.3,"objeto":true,"gas":850,
  "gas_calentando":false,"estado":"SECANDO","modo":30,"restante":754,
- "ventilador":true,"calefactor":false,"calefactor_instalado":false,"uptime":1234}
+ "ventilador":true,"calefactor":false,"calefactor_instalado":true,"uptime":1234}
 ```
 
 Los valores sin lectura llegan como `null`; `restante` vale `-1` cuando no hay
